@@ -74,7 +74,7 @@ nyc-taxi-lakeflow-pipeline/
 ├── README.md
 ├── Architecture/
 │   └── pipline.png              # architecture diagram
-├── img/                         # screenshots used in this README
+├── demo/                         # screenshots used in this README
 └── Notebooks/
     ├── 00_setup                 # catalog, schema, volume + lands batch 01
     ├── 01_spark_under_the_hood  # lazy evaluation, explain(), shuffles
@@ -112,15 +112,15 @@ Everything runs on serverless compute, so it works with the free **Databricks Fr
 
 The repo is imported as a Git folder in the workspace (`Architecture/`, `Notebooks/`, `README.md`).
 
-![Workspace](img/workspace.png)
+![Workspace](demo/workspace.png)
 
 `00_setup` creates the catalog `live_spark_lab` with the schema `nyc_taxi`.
 
-![Catalog creation](img/catalog_creation.png)
+![Catalog creation](demo/catalog_creation.png)
 
 Batch 01 lands in the Volume as CSV files (written by Spark: `part-*.csv` plus `_SUCCESS` / `_committed` / `_started` marker files, which Auto Loader ignores thanks to the `*.csv` glob filter).
 
-![batch_01 files](img/nyc_taxi_raw.png)
+![batch_01 files](demo/nyc_taxi_raw.png)
 
 ---
 
@@ -136,13 +136,13 @@ Three DataFrames are defined and **nothing is executed yet**:
 | `clean` | `filter("fare_amount > 0")` + `select(...)` | **Narrow** (no data movement) |
 | `by_zip` | `groupBy("pickup_zip").agg(count, avg)` | **Wide** (requires a **shuffle**) |
 
-![Lazy transformations](img/transformation_lazy.png)
+![Lazy transformations](demo/transformation_lazy.png)
 
 > Spark only **built a plan**. No data was processed. (The few seconds shown come from resolving the table metadata, not from reading data.) Work starts only when an **action** (`show`, `count`, `write`, `display`) is called.
 
 #### 2.2 Physical plan of a narrow transformation: `clean.explain()`
 
-![Physical plan](img/physical_plan.png)
+![Physical plan](demo/physical_plan.png)
 
 What to notice in the plan:
 
@@ -173,15 +173,15 @@ What to notice in the plan:
 
 The ETL pipeline `nyc_taxi_pipeline` is created in **Jobs & Pipelines** (serverless compute, source: `pipeline/nyc_taxi_pipeline`).
 
-![Pipeline created](img/etl_pipline_databricks.png)
+![Pipeline created](demo/etl_pipline_databricks.png)
 
 First run (`Refresh all`):
 
-![Pipeline running](img/running_etl_pipline.png)
+![Pipeline running](demo/running_etl_pipline.png)
 
 Result of the **initial run**:
 
-![Pipeline completed](img/Pipeline_completed.png)
+![Pipeline completed](demo/Pipeline_completed.png)
 
 | Table | Output rows | Notes |
 |---|---|---|
@@ -198,11 +198,11 @@ Result of the **initial run**:
 
 The notebook lands **batch 02**: the last 7 days of trips **+ 3 corrupted rows** (negative fare, zero distance, drop-off before pick-up).
 
-![batch_01 and batch_02 in the volume](img/btach_0_1.png)
+![batch_01 and batch_02 in the volume](demo/btach_0_1.png)
 
 After **running the pipeline again**:
 
-![Incremental run](img/new_data_arrives_running.png)
+![Incremental run](demo/new_data_arrives_running.png)
 
 | Table | Output rows | Notes |
 |---|---|---|
@@ -221,19 +221,19 @@ After **running the pipeline again**:
 
 `live_spark_lab.nyc_taxi` now holds the **4 tables** (bronze, silver, 2 gold) and the **1 volume** (`raw`).
 
-![Medallion tables](img/unity_catalog_medallion_tables.png)
+![Medallion tables](demo/unity_catalog_medallion_tables.png)
 
 #### 5.2 Data visualizations (from the gold layer)
 
 **Daily revenue trend** (`gold_daily_kpis`, `SUM(revenue)` by `pickup_date`, January–February 2016):
 
-![Revenue per day](img/revenue_per_pickup.png)
+![Revenue per day](demo/revenue_per_pickup.png)
 
 > Revenue is fairly stable (around 4,000–6,000 per day) with one sharp drop in late January. This is most likely the **January 2016 blizzard** that paralyzed New York, a nice example of how a gold table surfaces real-world events.
 
 **Revenue vs. number of trips:**
 
-![Revenue vs trips](img/revenue_per_trips.png)
+![Revenue vs trips](demo/revenue_per_trips.png)
 
 > Revenue generally grows with the number of trips, with noisy points at high volumes (days with a higher average fare). A **scatter plot** would suit this relationship better than a line chart.
 
@@ -241,7 +241,7 @@ After **running the pipeline again**:
 
 Unity Catalog captures lineage **automatically**, down to the column level:
 
-![Lineage](img/lineage.png)
+![Lineage](demo/lineage.png)
 
 `bronze_trips` → `silver_trips` → `gold_daily_kpis` and `gold_top_pickup_zips`
 
@@ -253,7 +253,7 @@ Unity Catalog captures lineage **automatically**, down to the column level:
 
 A reader needs `USE CATALOG` + `USE SCHEMA` + `SELECT`.
 
-![Access control code](img/permissions.png)
+![Access control code](demo/permissions.png)
 
 ```sql
 GRANT USE CATALOG ON CATALOG live_spark_lab TO `account users`;
@@ -264,7 +264,7 @@ GRANT SELECT ON TABLE live_spark_lab.nyc_taxi.gold_top_pickup_zips TO `account u
 SHOW GRANTS ON TABLE live_spark_lab.nyc_taxi.gold_daily_kpis;
 ```
 
-![SHOW GRANTS result](img/access_control.png)
+![SHOW GRANTS result](demo/access_control.png)
 
 Bronze and silver are **not** granted: analysts cannot read raw or intermediate data.
 
